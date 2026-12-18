@@ -1,4 +1,4 @@
-# Ojanvu Planck 2 — External Cloud Benchmarking & Testing Guide
+# Ojanvu Planck 2: External Cloud Benchmarking & Testing Guide
 
 > **Who this guide is for:** Researchers, faculty, student groups, and engineers given early access to **Ojanvu Quantum Cloud** (`https://cloud.ojanvu.com`). You do **not** need any pre-written Ojanvu test scripts—this guide explains **what** to benchmark, **why** each benchmark matters, **how** to run both custom and third-party benchmarks directly against our Cloud API or Qiskit provider, and **how** to submit your verified report for institutional credit on `https://www.ojanvu.com`.
 
