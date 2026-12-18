@@ -9,6 +9,7 @@ Ojanvu Quantum Labs builds room-temperature continuous-variable optical quantum 
 - **Python SDK :** `pip install ojanvu` ([PyPI](https://pypi.org/project/ojanvu/))
 - **JavaScript / TypeScript SDK :** `npm install ojanvu` ([npm](https://www.npmjs.com/package/ojanvu))
 - **Open Hardware Validation Suite:** [ojanvuquantumlabs/Validation_Scripts](https://github.com/ojanvuquantumlabs/Validation_Scripts)
+- **External Cloud Benchmarking Guide:** [BENCHMARKING_GUIDE.md](BENCHMARKING_GUIDE.md) (Step-by-step API, Qiskit & Third-Party Benchmarking Guide)
 
 ## Live Cloud Specifications (Ojanvu Planck 2)
 
