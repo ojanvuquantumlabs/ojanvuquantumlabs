@@ -1,6 +1,6 @@
-# Ojanvu Planck 2 : Complete Cloud, SDK, API & Benchmarking Guide
+# Ojanvu Planck 2: Complete Cloud, SDK, API & Benchmarking Guide
 
-> **The one-stop guide for anyone trying or benchmarking Ojanvu Planck 2.** Whether you prefer a zero-code browser UI, the official Python / JS SDKs, Qiskit, or raw REST API calls for third-party benchmark suites, this document walks you through **what** to test, **why** it matters, **how** to run it, and **how** to verify and submit your report.
+> **The one-stop guide for anyone trying or benchmarking Ojanvu Planck 2.** Whether you prefer a zero-code browser UI, the official Python / JS SDKs, Qiskit, or running external third-party benchmarks (QOBLIB, QPLIB, TNO Q-Score, QASMBench, MQT Bench, Sandia `pyGSTi`, NIST SP 800-90B/22) directly on Planck 2, this document gives you **every command and code snippet** to run, verify, and report your results.
 
 ---
 
@@ -30,7 +30,7 @@
 
 1. Log in at **[https://cloud.ojanvu.com](https://cloud.ojanvu.com)**.
 2. Confirm Planck 2 (`alpha`) is online in the top status bar / Hardware status.
-3. For SDK or API testing, open the **API & SDK** tab and generate an API key (`oj_live_...`).
+3. For SDK or API testing, open **API & SDK** and generate an API key (`oj_live_...`).
 4. Set your key in your terminal (never hardcode or commit it to GitHub):
 
 **macOS / Linux:**
@@ -46,23 +46,20 @@ $env:OJANVU_API_KEY="oj_live_your_key_here"
 
 ## 3. Option A — Test Directly in the Cloud Web UI (Zero Code)
 
-If you want to run hardware tests in your browser without writing any code:
-
 1. **OpenQASM Compiler (Up to 336 Qubits):**
    - Go to **Compiler / Circuit Composer** on `https://cloud.ojanvu.com`.
-   - Paste any OpenQASM 2.0 or 3.0 circuit (for example, a 2-qubit Bell state or a 336-qubit Hadamard circuit), set **Shots** (e.g., `100` or `1024`), and click **Run on Planck 2**.
-   - Inspect the measurement histogram, hardware running time (`elapsed_ms`), and total end-to-end time.
+   - Paste any OpenQASM 2.0 or 3.0 circuit (e.g., a 2-qubit Bell state or 336-qubit Hadamard circuit), set **Shots** (e.g., `100` or `1024`), and click **Run on Planck 2**.
 2. **QUBO & BQM Solvers:**
-   - Open the **Solvers** tab to submit a dense QUBO matrix (up to 512 variables) or upload a sparse `.mtx` / CSV graph (up to 1,000,000 variables) for the BQM solver.
+   - Open **Solvers** to submit a dense QUBO matrix (up to 512 variables) or upload a sparse `.mtx` / CSV graph (up to 1,000,000 variables) for the BQM solver.
 3. **VQE & Linear Solver (`Ax = b`):**
-   - Run built-in molecular Hamiltonian VQE curves (`H2`, `HeH+`, `LiH`) or `Ax = b` linear systems directly from the **Solvers** UI.
+   - Run molecular Hamiltonian VQE (`H2`, `HeH+`, `LiH`) or `Ax = b` linear systems directly from **Solvers**.
 4. **Job History & Public SHA-256 Certificate:**
-   - Every completed job appears in your **Jobs** ledger with a unique `oj_job_...` ID, downloadable JSON/CSV counts, and a shareable **Verified Hardware Result Certificate** link:
+   - Every completed job appears in **Jobs** with an `oj_job_...` ID, downloadable JSON/CSV counts, and a shareable **Verified Hardware Result Certificate**:
      `https://cloud.ojanvu.com/verify?job=<oj_job_id>`
 
 ---
 
-## 4. Option B — Test Using the Official Ojanvu SDKs
+## 4. Option B — Test Using the Official Ojanvu SDKs & Qiskit
 
 ### 4.1 Python SDK (`pip install ojanvu`)
 ```bash
@@ -104,7 +101,7 @@ print("Best Bitstring:", qubo_res["best_bitstring"], "Energy:", qubo_res["best_e
 bqm_res = client.solve_hybrid_qubo(
     num_vars=800,
     terms=[(0, 1, 1.0), (1, 2, 1.0), (0, 799, -0.5)],
-    mode="balanced",   # "fast", "balanced", or "accurate"
+    mode="balanced",
     block_size=512,
     sweeps=3,
     name="Sparse 800-Var BQM",
@@ -112,7 +109,7 @@ bqm_res = client.solve_hybrid_qubo(
 print("BQM Energy:", bqm_res["best_energy"], "Active Vars:", bqm_res["active_count"])
 ```
 
-*(JavaScript / TypeScript developers can install `npm install ojanvu` for the equivalent Node.js/TS client.)*
+*(JavaScript / TypeScript: `npm install ojanvu`.)*
 
 ### 4.2 Qiskit Provider (`pip install qiskit qiskit-ojanvu`)
 ```bash
@@ -137,18 +134,15 @@ print("Verify:", f"https://cloud.ojanvu.com/verify?job={job.job_id()}")
 
 ---
 
-## 5. Option C — Direct REST API (Zero Extra Dependencies)
+## 5. Option C — Direct REST API (`https://api.ojanvu.com`)
 
-If you want to integrate Planck 2 into custom benchmark harnesses, C/Rust/Go tools, or pure Python scripts using only the standard library:
-
-### 5.1 Check Live QPU Status (`GET /v1/devices`)
+### 5.1 Check Live QPU Status
 ```bash
 curl -s https://api.ojanvu.com/v1/devices \
   -H "X-API-Key: $OJANVU_API_KEY" | python3 -m json.tool
 ```
-Look for `"status": "ONLINE"` and `"optical_status": "PASS"`.
 
-### 5.2 Reusable Python Helper (`POST` + Poll `GET /v1/jobs/<id>`)
+### 5.2 Standard-Library Python Helper (No SDK Needed)
 ```python
 import json, os, time, urllib.request
 
@@ -188,40 +182,203 @@ def run_and_wait(path: str, payload: dict, timeout_s: float = 180.0) -> dict:
 
 ## 6. What to Benchmark & Why (The 5 Core Pillars)
 
-A thorough independent evaluation tests five pillars rather than a single metric:
-
-1. **Optical Readout & Entanglement (SPAM + Bell + Born Sweep):**
-   - Measure $|0\rangle$ and $|1\rangle$ (`x q[0];`) for 200 shots each to compute readout fidelity $F_{\text{RO}}$, run a 2Q Bell state for parity $P(00)+P(11)$, and sweep `ry(theta)` from $0^\circ$ to $180^\circ$ to verify $\sin^2(\theta/2)$ Born-rule statistics.
-   - *Why:* Confirms physical state preparation, readout calibration, and absence of classical bias.
-2. **Full 336-Qubit / 1,008-Qumode Addressability:**
-   - Run 336-qubit bit patterns ($P$ and complement $\overline{P}$) and 336-qubit Hadamard superpositions (`h q; measure q -> c;`), checking $100\%$ bit-flip recovery and $P(1) \approx 0.50$.
-   - *Why:* Proves all 336 programmable qubits (across 1,008 physical qumodes) are individually addressable.
-3. **Gate-Level Fidelity & Third-Party Circuit Suites:**
-   - Run standard external OpenQASM circuits and QCVV protocols (1Q Clifford RB, MQT Mirror circuits, Sandia `pyGSTi`), comparing measured distributions against ideal statevector simulation via Hellinger fidelity.
-   - *Why:* Measures real gate/compiler accuracy on community-standard circuits.
-4. **Combinatorial Optimization (QUBO / Ising / BQM) vs. Classical Solvers:**
-   - Solve dense QUBO ($N=16\dots 512$) and sparse BQM ($N \le 1,000,000$) problems, comparing objective energy $x^T Q x$, feasibility, and runtime against Simulated Annealing, Gurobi, or NetworkX.
-   - *Why:* Tests Planck 2's native all-to-all 512-variable optical core where sparse annealers often fail to embed dense graphs.
-5. **Quantum Random Number Generation (QRNG) & NIST Compliance:**
-   - Pull raw optical samples (`/v1/qrng/raw`) and conditioned seeds (`/v1/qrng/seed`), then run NIST SP 800-90B entropy estimation and NIST SP 800-22 statistical tests.
-   - *Why:* Independently verifies physical optical entropy and NIST randomness standards.
+1. **Optical Readout & Entanglement (SPAM + Bell + Born Sweep):** Verify $|0\rangle$ / $|1\rangle$ readout fidelity ($F_{\text{RO}}$), Bell parity, and $\sin^2(\theta/2)$ Born-rule response.
+2. **Full 336-Qubit / 1,008-Qumode Addressability:** Verify $100\%$ bit-flip recovery on 336-qubit bit patterns ($P$ vs. $\overline{P}$) and 336Q Hadamard superpositions.
+3. **Gate-Level & Third-Party Circuit Suites:** Run QASMBench, MQT Bench, QED-C, and Sandia `pyGSTi` and score Hellinger fidelity vs. ideal simulation.
+4. **Combinatorial Optimization (QUBO / Ising / BQM):** Run QOBLIB, QPLIB, and TNO Q-Score on Planck 2's native 512-variable all-to-all optical core and compare vs. Simulated Annealing / Gurobi / D-Wave.
+5. **QRNG & NIST Compliance:** Pull raw optical samples (`/v1/qrng/raw`) and conditioned seeds (`/v1/qrng/seed`) and run NIST SP 800-90B and SP 800-22 tests.
 
 ---
 
-## 7. How to Run Third-Party Benchmarks Yourself
+## 7. How to Run External & Third-Party Benchmarks on Planck 2 (Step-by-Step)
 
-Pull these unmodified public benchmarks directly from their upstream maintainers and run them via the `ojanvu` SDK, `qiskit-ojanvu`, or `run_and_wait(...)`:
+This section shows **exactly** how to run both Ojanvu's full 10-stage suite and each major external third-party benchmark on live Planck 2 hardware.
 
-| Third-Party Benchmark | Upstream Source | How to Run It Against Planck 2 |
-| :--- | :--- | :--- |
-| **PNNL QASMBench** | `https://github.com/pnnl/QASMBench` | Load `.qasm` files from `small/` or `medium/`, submit via `client.run_circuit(qasm=...)` or `POST /v1/jobs`, and compute Hellinger fidelity vs. ideal counts. |
-| **MQT Bench** | `https://github.com/munich-quantum-toolkit/bench` (`pip install mqt.bench`) | Generate OpenQASM 2.0 circuits (`qft`, `ghz`, `bv`, `ae`), submit to Planck 2, and score Hellinger fidelity / TVD. |
-| **QED-C Benchmarks** | `https://github.com/SRI-International/QC-App-Oriented-Benchmarks` | Export circuits via `qiskit.qasm2.dumps(qc)` and run via `qiskit-ojanvu` or `client.run_circuit`. |
-| **Sandia `pyGSTi`** | `pip install pygsti` | Generate 1Q `smq1Q_XY` GST circuits, run on Planck 2, and feed counts into `pygsti.run_long_sequence_gst(...)` for CPTP process infidelity. |
-| **TNO-Quantum Q-Score** | `https://github.com/TNO-Quantum/qscore` | Build $G(N, 0.5)$ Max-Cut QUBO matrices ($N=16\dots 512$), submit via `client.solve_qubo`, and compute $\beta(N)$ (passing when $\beta > 0.2$). |
-| **ZIB/IBM QOBLIB (MIS)** | `https://github.com/ZIB-AOPT/QOBLIB` | Formulate Maximum Independent Set from `07-independentset` as a QUBO, solve via `client.solve_qubo`, and validate 0 edge conflicts with QOBLIB's checker. |
-| **UHH QPLIB / `qubo-benchmark`** | `https://github.com/ml-uhh/qubo-benchmark` | Load dense QPLIB matrices, solve via `client.solve_qubo`, and compare energy & runtime vs. D-Wave / Gurobi / Simulated Annealing. |
-| **NIST SP 800-90B & 800-22** | `https://github.com/usnistgov/SP800-90B_EntropyAssessment` | Save raw bits from `GET /v1/qrng/raw` (1 byte per bit) and run `ea_non_iid -i -a -v <file> 1` + NIST SP 800-22 tests. |
+### 7.1 Run Ojanvu's Official 10-Stage Validation Suite (`Validation_Scripts`)
+If you want to run all 10 stages (SPAM, Born, QEC, pyGSTi, RB, Mirror, QASMBench, QED-C, MQT, Q-Score, QOBLIB, QPLIB, VQE, Drift, 336Q) in one automated command:
+
+```bash
+git clone https://github.com/ojanvuquantumlabs/Validation_Scripts.git
+cd Validation_Scripts
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt && pip install -U ojanvu
+
+# Download third-party repos (QASMBench, QED-C, MQT, Q-Score, QOBLIB, QPLIB, NIST 90B)
+./setup_benchmarks.sh   # On Windows PowerShell: .\setup_benchmarks.ps1
+
+export OJANVU_API_KEY="oj_live_your_key_here"
+python3 run_validation.py --stages all
+```
+All raw telemetry and `oj_job_*` IDs are saved in `results/stage1_*.json` through `results/stage10_*.json`.
+
+---
+
+### 7.2 Run ZIB/IBM QOBLIB (Maximum Independent Set) on Planck 2
+1. **Download the upstream QOBLIB benchmark:**
+   ```bash
+   git clone --depth 1 --filter=blob:none --sparse https://github.com/ZIB-AOPT/QOBLIB.git
+   cd QOBLIB && git sparse-checkout set 07-independentset && cd ..
+   ```
+2. **Run a QOBLIB `.gph` graph on Planck 2 (`pip install ojanvu networkx`):**
+   ```python
+   import os, networkx as nx
+   from pathlib import Path
+   from ojanvu import OjanvuClient
+
+   client = OjanvuClient(api_key=os.environ["OJANVU_API_KEY"])
+
+   # Load upstream QOBLIB instance (e.g., football, chesapeake, C125-9, keller4)
+   name = "football"
+   gph = Path(f"QOBLIB/07-independentset/instances/{name}.gph").read_text().splitlines()
+   G = nx.Graph()
+   for line in gph:
+       parts = line.split()
+       if parts and parts[0] == "p":
+           G.add_nodes_from(range(int(parts[2])))
+       elif parts and parts[0] == "e":
+           G.add_edge(int(parts[1]) - 1, int(parts[2]) - 1)
+
+   # Formulate MIS as QUBO: min -sum(x_i) + 2 * sum_{(u,v) in E} x_u x_v
+   n = G.number_of_nodes()
+   Q = [[0.0] * n for _ in range(n)]
+   for i in range(n):
+       Q[i][i] = -1.0
+   for u, v in G.edges():
+       a, b = (u, v) if u < v else (v, u)
+       Q[a][b] += 2.0
+
+   res = client.solve_qubo(qubo_matrix=Q, shots=40, name=f"QOBLIB-MIS-{name}")
+   bits = res["best_bitstring"]
+   chosen = [i for i, b in enumerate(bits) if b == 1]
+   conflicts = sum(1 for u, v in G.edges() if bits[u] == 1 and bits[v] == 1)
+
+   print(f"Instance: {name} (N={n}, edges={G.number_of_edges()})")
+   print(f"Planck 2 MIS size: {len(chosen)} | Edge conflicts: {conflicts}")
+   print(f"Energy: {res['best_energy']} | Verify: https://cloud.ojanvu.com/verify?job={res['job_id']}")
+   ```
+
+---
+
+### 7.3 Run UHH `qubo-benchmark` / QPLIB on Planck 2
+1. **Download the upstream repository:**
+   ```bash
+   git clone --depth 1 https://github.com/ml-uhh/qubo-benchmark.git
+   ```
+2. **Load any QUBO / QPLIB matrix (`N <= 512`) and submit to Planck 2:**
+   ```python
+   import json, os
+   from ojanvu import OjanvuClient
+
+   client = OjanvuClient(api_key=os.environ["OJANVU_API_KEY"])
+   # Load a QUBO matrix Q (list of lists, N x N) from qubo-benchmark/instances/
+   # Example: convert dict/edge list or JSON matrix to N x N list `Q`
+   res = client.solve_qubo(qubo_matrix=Q, shots=64, name="QPLIB-External-Run")
+   print("Energy:", res["best_energy"], "| Time (ms):", res.get("time_ms"))
+   print("Verify:", f"https://cloud.ojanvu.com/verify?job={res['job_id']}")
+   ```
+
+---
+
+### 7.4 Run TNO-Quantum Q-Score (`Max-Cut`) on Planck 2
+Q-Score measures the largest random Erdos–Renyi $G(N, 0.5)$ Max-Cut problem where $\beta(N) = \frac{C_{\text{Planck2}} - C_{\text{random}}}{C_{\text{approx}} - C_{\text{random}}} > 0.2$:
+
+```python
+import os, random
+from ojanvu import OjanvuClient
+
+client = OjanvuClient(api_key=os.environ["OJANVU_API_KEY"])
+N = 64  # Try N = 16, 32, 64, 128, 256, 336, or 512
+rng = random.Random(42)
+
+Q = [[0.0] * N for _ in range(N)]
+edges = []
+for i in range(N):
+    for j in range(i + 1, N):
+        if rng.random() < 0.5:
+            edges.append((i, j))
+            Q[i][i] -= 1.0
+            Q[j][j] -= 1.0
+            Q[i][j] += 2.0
+
+res = client.solve_qubo(qubo_matrix=Q, shots=40, name=f"QScore-MaxCut-N{N}")
+bits = res["best_bitstring"]
+cut = sum(1 for u, v in edges if bits[u] != bits[v])
+c_rand = len(edges) / 2.0
+print(f"N={N}, Edges={len(edges)}, Planck 2 Cut={cut} (Random baseline={c_rand:.1f})")
+print(f"Verify: https://cloud.ojanvu.com/verify?job={res['job_id']}")
+```
+
+---
+
+### 7.5 Run PNNL QASMBench & MQT Bench Circuits on Planck 2
+1. **Download QASMBench or install MQT Bench:**
+   ```bash
+   git clone --depth 1 https://github.com/pnnl/QASMBench.git
+   # or: pip install mqt.bench
+   ```
+2. **Submit any `.qasm` file and compute Hellinger Fidelity:**
+   ```python
+   import math, os
+   from pathlib import Path
+   from ojanvu import OjanvuClient
+
+   client = OjanvuClient(api_key=os.environ["OJANVU_API_KEY"])
+   qasm = Path("QASMBench/small/bell_n2/bell_n2.qasm").read_text()
+
+   res = client.run_circuit(qasm=qasm, shots=1024, name="QASMBench-bell_n2")
+   counts = res["counts"]
+   total = sum(counts.values())
+
+   # Example ideal distribution for Bell state: 50% '00', 50% '11'
+   ideal = {"00": 0.5, "11": 0.5}
+   hellinger = sum(math.sqrt((counts.get(k, 0) / total) * p) for k, p in ideal.items()) ** 2
+
+   print("Counts:", counts, "| Hellinger Fidelity:", round(hellinger, 4))
+   print("Verify:", f"https://cloud.ojanvu.com/verify?job={res['job_id']}")
+   ```
+
+---
+
+### 7.6 Run Sandia `pyGSTi` (Gate Set Tomography) on Planck 2
+```bash
+pip install pygsti ojanvu
+```
+Generate `smq1Q_XY` circuits in `pyGSTi`, export each circuit to OpenQASM 2.0, execute via `client.run_circuit(qasm=..., shots=100)`, populate a `pygsti.data.DataSet` with the returned `counts`, and run `pygsti.run_long_sequence_gst(ds, target_model, prep_fiducials, meas_fiducials, germs, max_lengths)` to inspect CPTP process infidelity, prep fidelity, and POVM fidelity.
+
+---
+
+### 7.7 Run NIST SP 800-90B & SP 800-22 (QRNG) on Planck 2
+1. **Build the official NIST SP 800-90B tool (`ea_non_iid`):**
+   ```bash
+   git clone --depth 1 https://github.com/usnistgov/SP800-90B_EntropyAssessment.git
+   make -C SP800-90B_EntropyAssessment/cpp non_iid iid
+   ```
+2. **Pull 1,000,000 raw optical bits from Planck 2 (`GET /v1/qrng/raw`) and run `ea_non_iid`:**
+   ```python
+   import json, os, urllib.request
+   from pathlib import Path
+
+   API_KEY = os.environ["OJANVU_API_KEY"]
+   raw_bits = bytearray()
+   for _ in range(25):  # 25 x 10,000 4-bit nibbles = 1,000,000 raw bits
+       req = urllib.request.Request(
+           "https://api.ojanvu.com/v1/qrng/raw?samples=10000",
+           headers={"X-API-Key": API_KEY},
+       )
+       with urllib.request.urlopen(req, timeout=60) as resp:
+           res = json.loads(resp.read().decode())["result"]
+       assert res["rct_pass"] and res["apt_pass"]
+       for ch in res["hex"]:
+           v = int(ch, 16)
+           raw_bits.extend([(v >> 3) & 1, (v >> 2) & 1, (v >> 1) & 1, v & 1])
+
+   Path("planck2_raw_1M.bin").write_bytes(bytes(raw_bits))
+   print("Saved 1,000,000 raw optical bits to planck2_raw_1M.bin")
+   ```
+   Then run the official NIST binary:
+   ```bash
+   ./SP800-90B_EntropyAssessment/cpp/ea_non_iid -i -a -v planck2_raw_1M.bin 1
+   ```
 
 ---
 
